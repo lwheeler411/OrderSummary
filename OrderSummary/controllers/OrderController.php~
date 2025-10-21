@@ -1,0 +1,177 @@
+<?php
+// /controllers/OrderController.php
+
+require_once __DIR__ . '/../models/OrderModel.php';
+require_once __DIR__ . '/../models/JobModel.php';
+require_once __DIR__ . '/../services/M1ApiService.php';
+require_once __DIR__ . '/../services/OrderService.php';
+
+class OrderController {
+    private $orderModel;
+    private $jobModel;
+    private $apiService;
+    private $orderService;
+    
+    public function __construct() {
+        $this->orderModel = new OrderModel();
+        $this->jobModel = new JobModel();
+        $this->apiService = new M1ApiService();
+        $this->orderService = new OrderService();
+    }
+    
+    public function handleRequest() {
+        try {
+            // Handle POST update
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ordernumber'])) {
+                $this->updateOrder($_POST['ordernumber'], $_POST);
+                header('Location: viewOrderSummary.php?ordernumber=' . $_POST['ordernumber']);
+                exit();
+            }
+            
+            // Handle GET request
+            if (isset($_GET['ordernumber'])) {
+                $this->showSingleOrder($_GET['ordernumber']);
+            } else {
+                $this->showOrderList();
+            }
+        } catch (Exception $e) {
+            $this->handleError($e);
+        }
+    }
+    
+    private function updateOrder($orderNumber, $data) {
+        // Prepare data for update
+        $updateData = [
+            'overallorderstatus' => $data['overallorderstatus'] ?? '',
+            'poreview' => $data['poreview'] ?? '0',
+            'bomentry' => $data['bomentry'] ?? '',
+            'expedite' => $data['expedite'] ?? '0',
+            'clearforplanning' => $data['clearforplanning'] ?? '0',
+            'planningcomplete' => $data['planningcomplete'] ?? '0',
+            'earlydelivery' => isset($data['earlydelivery']) ? $data['earlydelivery'] : '0',
+            'notes' => $data['notes'] ?? ''
+        ];
+        
+        $this->orderModel->updateOrderStatus($orderNumber, $updateData);
+    }
+    
+    private function showSingleOrder($orderNumber) {
+        // Get main order data
+        $order = $this->orderModel->getOrderByNumber($orderNumber);
+        
+        if (!$order) {
+            die("Order not found");
+        }
+        
+        // Extract sales order info
+        $salesOrderInfo = [
+            'ompSalesOrderID' => $order['ompSalesOrderID'],
+            'ompProjectID' => $order['ompProjectID'],
+            'ompCustomerOrganizationID' => $order['ompCustomerOrganizationID'],
+            'uompCustSourceInspReq' => $order['uompCustSourceInspReq'],
+            'uompGovSourceInspReq' => $order['uompGovSourceInspReq'],
+            'ompClosed' => $order['ompClosed'],
+            'prpShortDescription' => $order['prpShortDescription'],
+            'earliest_contract_date' => $order['earliest_contract_date']
+        ];
+        
+        $isOrderClosed = isset($order['ompClosed']) && $order['ompClosed'] == 1;
+        
+        // Get adjacent orders for navigation
+        $adjacentOrders = $this->orderModel->getAdjacentOrders(
+            $orderNumber, 
+            $order['earliest_contract_date']
+        );
+        
+        // Get API data
+        $salesOrderLines = $this->apiService->getSalesOrderLines($order['ompSalesOrderID']);
+        $salesOrderDeliveries = $this->apiService->getSalesOrderDeliveries($order['ompSalesOrderID']);
+        
+        // Calculate metrics
+        $metrics = $this->orderService->calculateOrderMetrics($order);
+        
+        // Calculate shipping progress
+        $shippingProgress = $this->orderService->calculateShippingProgress(
+            $order['ompSalesOrderID'],
+            $salesOrderLines,
+            $salesOrderDeliveries
+        );
+        
+        // Process active lines
+        $processedActiveLines = [];
+        if ($shippingProgress['active'] > 0) {
+            $processedActiveLines = $this->orderService->processActiveLines(
+                $shippingProgress['activeLines'],
+                $order
+            );
+            
+            // Get production status for active lines
+            $productionStatus = $this->orderService->analyzeProductionStatus(
+                $shippingProgress['activeLines']
+            );
+        } else {
+            $productionStatus = [
+                'readyToShip' => 0,
+                'inProduction' => 0,
+                'hasIssues' => 0
+            ];
+        }
+        
+        // Prepare view data
+        $viewData = [
+            'order' => $order,
+            'salesOrderInfo' => $salesOrderInfo,
+            'isOrderClosed' => $isOrderClosed,
+            'adjacentOrders' => $adjacentOrders,
+            'metrics' => $metrics,
+            'shippingProgress' => $shippingProgress,
+            'productionStatus' => $productionStatus,
+            'salesOrderLines' => $salesOrderLines,
+            'salesOrderDeliveries' => $salesOrderDeliveries,
+            'processedActiveLines' => $processedActiveLines,
+            'orderService' => $this->orderService,
+            'jobModel' => $this->jobModel
+        ];
+        
+        // Extract variables for view
+        extract($viewData);
+        
+        // Load view
+        require __DIR__ . '/../views/orders/single.php';
+    }
+    
+    private function showOrderList() {
+        $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+        $page = max(1, $page);
+        
+        $data = $this->orderModel->getOpenOrdersPaginated($page);
+        
+        // Prepare view data
+        $viewData = [
+            'orders' => $data['orders'],
+            'totalRecords' => $data['total'],
+            'totalPages' => $data['pages'],
+            'currentPage' => $page,
+            'recordsPerPage' => 10
+        ];
+        
+        // Extract variables for view
+        extract($viewData);
+        
+        // Load view
+        require __DIR__ . '/../views/orders/list.php';
+    }
+    
+    private function handleError($exception) {
+        error_log("OrderController Error: " . $exception->getMessage());
+        error_log("Stack trace: " . $exception->getTraceAsString());
+        
+        // In production, show user-friendly error
+        if ($_SERVER['SERVER_NAME'] !== 'localhost') {
+            die("An error occurred processing your request. Please try again later.");
+        } else {
+            // In development, show detailed error
+            die("Error: " . $exception->getMessage() . "\n\nStack trace:\n" . $exception->getTraceAsString());
+        }
+    }
+}

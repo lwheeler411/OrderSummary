@@ -1,0 +1,60 @@
+<?php
+// /views/orders/single.php
+// This receives variables from the controller: $order, $salesOrderLines, $salesOrderDeliveries, $metrics, $adjacentOrders
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SO Status Dashboard - Order <?php echo htmlspecialchars($order['ordernumber']); ?></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <?php include __DIR__ . '/../components/navigation.php'; ?>
+    
+    <!-- Page Header -->
+    <div class="page-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1>
+                    <i class="bi bi-file-text"></i>
+                    Order Summary
+                    <span class="order-badge">
+                        <?php echo $this->formatOrderBadge($order); ?>
+                    </span>
+                    <?php if($order['ompClosed']): ?>
+                        <span class="badge bg-danger ms-2">CLOSED</span>
+                    <?php endif; ?>
+                </h1>
+                
+                <?php include __DIR__ . '/../components/order-navigation.php'; ?>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Content -->
+    <div class="container">
+        <?php if($order['ompClosed']): ?>
+            <?php include __DIR__ . '/../components/closed-order-warning.php'; ?>
+        <?php endif; ?>
+        
+        <!-- Edit Form -->
+        <?php include __DIR__ . '/edit-form.php'; ?>
+        
+        <!-- Process Status -->
+        <?php include __DIR__ . '/process-status.php'; ?>
+        
+        <!-- Sales Order Lines -->
+        <?php include __DIR__ . '/sales-order-lines.php'; ?>
+    </div>
+    
+    <?php include __DIR__ . '/../components/scroll-controls.php'; ?>
+    
+    <script src="https://code.jquery.com/jquery-3.7.1.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/order-view.js"></script>
+</body>
+</html>
