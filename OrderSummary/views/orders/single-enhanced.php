@@ -22,6 +22,7 @@ $hideLegacyCheckpoints = $isFromM1 && isset($order['planningcomplete']) && $orde
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <link rel="stylesheet" href="style-enhanced.css?v=20251002b">
+    <link rel="stylesheet" href="breakout-game.css">
 </head>
 <body>
     <?php include __DIR__ . '/../components/navigation.php'; ?>
@@ -595,7 +596,8 @@ $hideLegacyCheckpoints = $isFromM1 && isset($order['planningcomplete']) && $orde
 
     <script src="https://code.jquery.com/jquery-3.7.1.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    
+
     <?php include __DIR__ . '/../components/order-scripts.php'; ?>
+    <script src="breakout-game.js"></script>
 </body>
 </html>
